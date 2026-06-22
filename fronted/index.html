@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>云端 PID 电机控制监控平台</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<style>
+:root {
+    color-scheme: dark;
+    --bg: #071014;
+    --panel: #101820;
+    --panel-2: #14212b;
+    --line: #263846;
+    --text: #e8f1f2;
+    --muted: #8fa3ad;
+    --cyan: #3dd6d0;
+    --green: #70e08f;
+    --amber: #f4c95d;
+    --red: #ff6b6b;
+    --blue: #6ea8fe;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: radial-gradient(circle at top left, rgba(61, 214, 208, 0.12), transparent 28%),
+                linear-gradient(135deg, #071014 0%, #0b151d 45%, #10131a 100%);
+    color: var(--text);
+    font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+}
+
+button,
+input,
+select {
+    font: inherit;
+}
+
+.app {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 0 20px;
+}
+
+.brand h1 {
+    margin: 0;
+    font-size: clamp(24px, 3vw, 40px);
+    font-weight: 800;
+    letter-spacing: 0;
+}
+
+.brand p {
+    margin: 8px 0 0;
+    color: var(--muted);
+}
+
+.status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 118px;
+    justify-content: center;
+    padding: 10px 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgba(16, 24, 32, 0.82);
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.status-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--red);
+    box-shadow: 0 0 18px currentColor;
+}
+
+.status-pill.online {
+    color: var(--green);
+}
+
+.status-pill.online .status-dot {
+    background: var(--green);
+}
+
+.layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 16px;
+}
+
+.metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.metric,
+.panel,
+.scope-wrap {
+    border: 1px solid var(--line);
+    background: rgba(16, 24, 32, 0.88);
+    box-shadow: 0 18px 38px rgba(0, 0, 0, 0.22);
+}
+
+.metric {
+    min-height: 118px;
+    border-radius: 8px;
+    padding: 16px;
+}
+
+.metric-label {
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.metric-value {
+    margin-top: 14px;
+    font-size: clamp(26px, 3vw, 38px);
+    font-weight: 800;
+    line-height: 1;
+}
+
+.metric-unit {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.scope-wrap {
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.scope-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
+    background: rgba(20, 33, 43, 0.78);
+}
+
+.scope-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+}
+
+.scope-title::before {
+    content: "";
+    width: 24px;
+    height: 12px;
+    border-bottom: 2px solid var(--cyan);
+    border-radius: 50%;
+    box-shadow: 0 0 16px rgba(61, 214, 208, 0.55);
+}
+
+.trace-toggles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.trace-toggles label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.trace-toggles input {
+    accent-color: var(--cyan);
+}
+
+#scope {
+    width: 100%;
+    height: min(58vh, 620px);
+    min-height: 420px;
+}
+
+.side {
+    display: grid;
+    gap: 16px;
+    align-content: start;
+}
+
+.panel {
+    border-radius: 8px;
+    padding: 16px;
+}
+
+.panel h2 {
+    margin: 0 0 14px;
+    font-size: 17px;
+}
+
+.field {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.field label {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.field input,
+.field select {
+    width: 100%;
+    min-height: 40px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 8px 10px;
+    color: var(--text);
+    background: #0b141b;
+    outline: none;
+}
+
+.field input:focus,
+.field select:focus {
+    border-color: var(--cyan);
+    box-shadow: 0 0 0 3px rgba(61, 214, 208, 0.12);
+}
+
+.button-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.button-row.single {
+    grid-template-columns: 1fr;
+}
+
+.btn {
+    min-height: 40px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 8px 10px;
+    color: var(--text);
+    background: var(--panel-2);
+    cursor: pointer;
+}
+
+.btn.primary {
+    border-color: rgba(61, 214, 208, 0.6);
+    background: rgba(61, 214, 208, 0.16);
+    color: var(--cyan);
+}
+
+.btn.warning {
+    border-color: rgba(244, 201, 93, 0.55);
+    color: var(--amber);
+}
+
+.kv {
+    display: grid;
+    gap: 10px;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.kv div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 1px solid rgba(38, 56, 70, 0.65);
+    padding-bottom: 8px;
+}
+
+.kv strong {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.log {
+    height: 210px;
+    overflow-y: auto;
+    padding-right: 4px;
+    color: var(--muted);
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.log div {
+    border-bottom: 1px solid rgba(38, 56, 70, 0.4);
+    padding: 4px 0;
+}
+
+@media (max-width: 1050px) {
+    .layout {
+        grid-template-columns: 1fr;
+    }
+
+    .side {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 760px) {
+    .app {
+        padding: 14px;
+    }
+
+    .topbar {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .metrics,
+    .side {
+        grid-template-columns: 1fr;
+    }
+
+    .scope-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    #scope {
+        min-height: 360px;
+    }
+}
+</style>
+</head>
+<body>
+<main class="app">
+    <header class="topbar">
+        <div class="brand">
+            <h1>云端 PID 电机控制监控平台</h1>
+            <p>实时速度、目标值、误差与控制量监测</p>
+        </div>
+        <div class="status-pill" id="onlineBadge">
+            <span class="status-dot"></span>
+            <span id="onlineText">离线</span>
+        </div>
+    </header>
+
+    <section class="metrics">
+        <article class="metric">
+            <div class="metric-label">当前转速</div>
+            <div class="metric-value" id="speed">0.0</div>
+            <div class="metric-unit">rpm</div>
+        </article>
+        <article class="metric">
+            <div class="metric-label">目标转速</div>
+            <div class="metric-value" id="target">1500</div>
+            <div class="metric-unit">rpm</div>
+        </article>
+        <article class="metric">
+            <div class="metric-label">误差</div>
+            <div class="metric-value" id="error">0.0</div>
+            <div class="metric-unit">rpm</div>
+        </article>
+        <article class="metric">
+            <div class="metric-label">控制量 U</div>
+            <div class="metric-value" id="u">0.0</div>
+            <div class="metric-unit">PID output</div>
+        </article>
+    </section>
+
+    <section class="layout">
+        <div class="scope-wrap">
+            <div class="scope-header">
+                <div class="scope-title">示波器视图</div>
+                <div class="trace-toggles">
+                    <label><input type="checkbox" data-trace="实际转速" checked>实际转速</label>
+                    <label><input type="checkbox" data-trace="目标转速" checked>目标转速</label>
+                    <label><input type="checkbox" data-trace="误差" checked>误差</label>
+                    <label><input type="checkbox" data-trace="控制量 U" checked>控制量 U</label>
+                </div>
+            </div>
+            <div id="scope"></div>
+        </div>
+
+        <aside class="side">
+            <section class="panel">
+                <h2>连接设置</h2>
+                <div class="field">
+                    <label for="apiBase">后端 API 地址</label>
+                    <input id="apiBase" placeholder="http://localhost:8080">
+                </div>
+                <div class="field">
+                    <label for="sampleInterval">采样间隔</label>
+                    <select id="sampleInterval">
+                        <option value="300">300 ms</option>
+                        <option value="500">500 ms</option>
+                        <option value="1000" selected>1000 ms</option>
+                        <option value="2000">2000 ms</option>
+                    </select>
+                </div>
+                <div class="button-row">
+                    <button class="btn primary" id="connectBtn">连接</button>
+                    <button class="btn warning" id="pauseBtn">暂停</button>
+                </div>
+            </section>
+
+            <section class="panel">
+                <h2>控制面板</h2>
+                <div class="field">
+                    <label for="targetInput">目标转速 rpm</label>
+                    <input id="targetInput" type="number" min="0" step="10" value="1500">
+                </div>
+                <div class="button-row">
+                    <button class="btn primary" id="setTargetBtn">设置目标</button>
+                    <button class="btn" id="clearBtn">清屏</button>
+                </div>
+            </section>
+
+            <section class="panel">
+                <h2>系统状态</h2>
+                <div class="kv">
+                    <div><span>服务器</span><strong id="serverStatus">未连接</strong></div>
+                    <div><span>通信</span><strong id="commStatus">等待数据</strong></div>
+                    <div><span>最后更新时间</span><strong id="lastUpdate">--</strong></div>
+                    <div><span>缓存点数</span><strong id="pointCount">0</strong></div>
+                </div>
+            </section>
+
+            <section class="panel">
+                <h2>运行日志</h2>
+                <div class="log" id="log"></div>
+            </section>
+        </aside>
+    </section>
+</main>
+
+<script>
+const defaultApiBase = `${location.protocol}//${location.hostname || "localhost"}:8080`;
+const apiBaseInput = document.getElementById("apiBase");
+apiBaseInput.value = localStorage.getItem("pidApiBase") || defaultApiBase;
+
+let chart = echarts.init(document.getElementById("scope"));
+let timer = null;
+let paused = false;
+const maxPoints = 180;
+const traces = {
+    times: [],
+    speed: [],
+    target: [],
+    error: [],
+    u: []
+};
+
+const colors = {
+    speed: "#3dd6d0",
+    target: "#70e08f",
+    error: "#f4c95d",
+    u: "#6ea8fe"
+};
+
+function getApiBase() {
+    return apiBaseInput.value.trim().replace(/\/$/, "");
+}
+
+function addLog(message) {
+    const log = document.getElementById("log");
+    const row = document.createElement("div");
+    row.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+    log.appendChild(row);
+    while (log.children.length > 80) {
+        log.removeChild(log.firstChild);
+    }
+    log.scrollTop = log.scrollHeight;
+}
+
+function setOnline(online, message) {
+    const badge = document.getElementById("onlineBadge");
+    badge.classList.toggle("online", online);
+    document.getElementById("onlineText").textContent = online ? "在线" : "离线";
+    document.getElementById("serverStatus").textContent = online ? "在线" : "未连接";
+    document.getElementById("commStatus").textContent = message || (online ? "正常" : "中断");
+}
+
+function initChart() {
+    chart.setOption({
+        backgroundColor: "#071014",
+        animation: false,
+        grid: { left: 56, right: 22, top: 32, bottom: 42 },
+        tooltip: {
+            trigger: "axis",
+            backgroundColor: "rgba(7, 16, 20, 0.94)",
+            borderColor: "#263846",
+            textStyle: { color: "#e8f1f2" }
+        },
+        legend: {
+            top: 4,
+            textStyle: { color: "#8fa3ad" },
+            data: ["实际转速", "目标转速", "误差", "控制量 U"]
+        },
+        xAxis: {
+            type: "category",
+            boundaryGap: false,
+            data: traces.times,
+            axisLine: { lineStyle: { color: "#44606f" } },
+            axisLabel: { color: "#8fa3ad" },
+            splitLine: { show: true, lineStyle: { color: "rgba(68, 96, 111, 0.26)" } }
+        },
+        yAxis: {
+            type: "value",
+            scale: true,
+            axisLine: { lineStyle: { color: "#44606f" } },
+            axisLabel: { color: "#8fa3ad" },
+            splitLine: { lineStyle: { color: "rgba(68, 96, 111, 0.35)" } }
+        },
+        dataZoom: [
+            { type: "inside", throttle: 50 },
+            { type: "slider", height: 18, bottom: 8, borderColor: "#263846", textStyle: { color: "#8fa3ad" } }
+        ],
+        series: [
+            makeSeries("实际转速", traces.speed, colors.speed),
+            makeSeries("目标转速", traces.target, colors.target),
+            makeSeries("误差", traces.error, colors.error),
+            makeSeries("控制量 U", traces.u, colors.u)
+        ]
+    });
+}
+
+function makeSeries(name, data, color) {
+    return {
+        name,
+        type: "line",
+        data,
+        showSymbol: false,
+        smooth: true,
+        lineStyle: { width: 2, color },
+        emphasis: { focus: "series" }
+    };
+}
+
+function refreshChart() {
+    chart.setOption({
+        xAxis: { data: traces.times },
+        series: [
+            { name: "实际转速", data: traces.speed },
+            { name: "目标转速", data: traces.target },
+            { name: "误差", data: traces.error },
+            { name: "控制量 U", data: traces.u }
+        ]
+    });
+}
+
+function pushData(data) {
+    const now = new Date().toLocaleTimeString();
+    traces.times.push(now);
+    traces.speed.push(Number(data.speed || 0));
+    traces.target.push(Number(data.target || 0));
+    traces.error.push(Number(data.error || 0));
+    traces.u.push(Number(data.u || 0));
+
+    if (traces.times.length > maxPoints) {
+        Object.values(traces).forEach((items) => items.shift());
+    }
+
+    document.getElementById("speed").textContent = Number(data.speed || 0).toFixed(1);
+    document.getElementById("target").textContent = Number(data.target || 0).toFixed(0);
+    document.getElementById("error").textContent = Number(data.error || 0).toFixed(1);
+    document.getElementById("u").textContent = Number(data.u || 0).toFixed(1);
+    document.getElementById("lastUpdate").textContent = now;
+    document.getElementById("pointCount").textContent = traces.times.length;
+    document.getElementById("targetInput").value = Number(data.target || 0).toFixed(0);
+
+    setOnline(Boolean(data.online), data.online ? "正常" : "超过 3 秒未收到下位机数据");
+    refreshChart();
+}
+
+async function fetchData() {
+    if (paused) {
+        return;
+    }
+
+    try {
+        const response = await fetch(`${getApiBase()}/api/data`, { cache: "no-store" });
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        const data = await response.json();
+        pushData(data);
+    } catch (error) {
+        setOnline(false, "连接失败");
+        addLog(`读取失败：${error.message}`);
+    }
+}
+
+function restartPolling() {
+    localStorage.setItem("pidApiBase", getApiBase());
+    clearInterval(timer);
+    fetchData();
+    timer = setInterval(fetchData, Number(document.getElementById("sampleInterval").value));
+    addLog(`连接到 ${getApiBase()}`);
+}
+
+async function setTarget() {
+    const target = Number(document.getElementById("targetInput").value);
+    if (!Number.isFinite(target) || target < 0) {
+        addLog("目标转速无效");
+        return;
+    }
+
+    try {
+        const response = await fetch(`${getApiBase()}/api/target`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ target })
+        });
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        addLog(`目标转速设置为 ${target.toFixed(0)} rpm`);
+        fetchData();
+    } catch (error) {
+        addLog(`设置目标失败：${error.message}`);
+    }
+}
+
+function clearScope() {
+    Object.values(traces).forEach((items) => items.splice(0, items.length));
+    document.getElementById("pointCount").textContent = "0";
+    refreshChart();
+    addLog("示波器已清屏");
+}
+
+document.getElementById("connectBtn").addEventListener("click", restartPolling);
+document.getElementById("pauseBtn").addEventListener("click", () => {
+    paused = !paused;
+    document.getElementById("pauseBtn").textContent = paused ? "继续" : "暂停";
+    addLog(paused ? "采样已暂停" : "采样已继续");
+});
+document.getElementById("clearBtn").addEventListener("click", clearScope);
+document.getElementById("setTargetBtn").addEventListener("click", setTarget);
+document.getElementById("sampleInterval").addEventListener("change", restartPolling);
+
+document.querySelectorAll("[data-trace]").forEach((checkbox) => {
+    checkbox.addEventListener("change", () => {
+        chart.dispatchAction({
+            type: checkbox.checked ? "legendSelect" : "legendUnSelect",
+            name: checkbox.dataset.trace
+        });
+    });
+});
+
+window.addEventListener("resize", () => chart.resize());
+
+initChart();
+restartPolling();
+</script>
+</body>
+</html>

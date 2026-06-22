@@ -1,0 +1,14 @@
+# Build output
+backend/pid-server/target/
+
+# IDE and local machine files
+.vscode/
+.idea/
+*.iml
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
